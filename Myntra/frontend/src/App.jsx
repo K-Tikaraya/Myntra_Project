@@ -9,7 +9,7 @@ const apiCall = async (url, options = {}) => {
       ...options.headers,
     }
   };
-  
+
   try {
     const response = await fetch(url, config);
     return response;
@@ -47,7 +47,7 @@ const WardrobePage = ({ onBack }) => {
     if (!files.length) return;
 
     setUploading(true);
-    
+
     try {
       const formData = new FormData();
       files.forEach(f => formData.append("wardrobe_photos", f));
@@ -56,16 +56,16 @@ const WardrobePage = ({ onBack }) => {
         method: "POST",
         body: formData,
       });
-      
+
       if (!res.ok) throw new Error(`Upload failed`);
-      
+
       const data = await res.json();
       if (data.items) {
         setWardrobeItems(data.items);
       } else {
         await loadWardrobeItems();
       }
-      
+
     } catch (error) {
       console.error("Upload failed:", error);
     } finally {
@@ -76,14 +76,14 @@ const WardrobePage = ({ onBack }) => {
 
   async function deleteItem(id) {
     if (!confirm("Remove this item?")) return;
-    
+
     try {
       await apiCall("http://localhost:5000/api/wardrobe", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
       });
-      
+
       setWardrobeItems(prev => prev.filter(item => item.id !== id));
     } catch (error) {
       console.error("Delete failed:", error);
@@ -201,7 +201,7 @@ const WishlistPage = ({ onBack, refreshSignal }) => {
     if (!files.length) return;
 
     setUploading(true);
-    
+
     try {
       const formData = new FormData();
       files.forEach(f => formData.append("wishlist_photos", f));
@@ -210,16 +210,16 @@ const WishlistPage = ({ onBack, refreshSignal }) => {
         method: "POST",
         body: formData,
       });
-      
+
       if (!res.ok) throw new Error(`Upload failed`);
-      
+
       const data = await res.json();
       if (data.items) {
         setWishlistItems(data.items);
       } else {
         await loadWishlistData();
       }
-      
+
     } catch (error) {
       console.error("Upload failed:", error);
     } finally {
@@ -230,14 +230,14 @@ const WishlistPage = ({ onBack, refreshSignal }) => {
 
   async function deleteProduct(name) {
     if (!confirm(`Remove "${name}"?`)) return;
-    
+
     try {
       await apiCall("http://localhost:5000/api/wishlist", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ type: "product", name }),
       });
-      
+
       setWishlistProducts(prev => prev.filter(p => p.name !== name));
     } catch (error) {
       console.error("Delete failed:", error);
@@ -246,14 +246,14 @@ const WishlistPage = ({ onBack, refreshSignal }) => {
 
   async function deleteItem(id) {
     if (!confirm("Remove this item?")) return;
-    
+
     try {
       await apiCall("http://localhost:5000/api/wishlist", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
       });
-      
+
       setWishlistItems(prev => prev.filter(item => item.id !== id));
     } catch (error) {
       console.error("Delete failed:", error);
@@ -435,9 +435,9 @@ export default function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      
+
       if (!res.ok) throw new Error(`Search failed`);
-      
+
       const data = await res.json();
       setVideos(data.videos);
 
@@ -458,11 +458,11 @@ export default function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ type: "product", product }),
       });
-      
+
       if (!res.ok) throw new Error(`Failed to add to wishlist`);
-      
+
       setWishlistVersion(v => v + 1);
-      
+
     } catch (error) {
       console.error("Failed to add to wishlist:", error);
     }
@@ -474,7 +474,7 @@ export default function App() {
         entries.forEach((entry) => {
           const video = entry.target;
           if (entry.isIntersecting) {
-            video.play().catch(() => {});
+            video.play().catch(() => { });
           } else {
             video.pause();
           }
@@ -507,7 +507,7 @@ export default function App() {
       {/* Enhanced Header with Glassmorphism */}
       <header className="sticky top-0 z-30 backdrop-blur-lg bg-white/90 shadow-lg px-6 py-2 flex items-center justify-between border-b border-gray-200/50">
 
-        <div className="font-extrabold text-3xl bg-gradient-to-r from-pink-700 to-pink-600 bg-clip-text text-transparent cursor-pointer">
+        <div className="font-extrabold text-3xl bg-gradient-to-r from-red-500 to-red-500 bg-clip-text text-transparent cursor-pointer">
           Myntra
         </div>
 
@@ -554,31 +554,28 @@ export default function App() {
 
         <button
           onClick={() => setFilterMode("normal")}
-          className={`px-6 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 ${
-            filterMode === "normal"
+          className={`px-6 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 ${filterMode === "normal"
               ? "bg-gradient-to-r from-pink-500 to-pink-600 text-white shadow-lg shadow-pink-500/50"
               : "bg-white text-gray-700 hover:bg-gray-50 shadow-md"
-          }`}
+            }`}
         >
           All Items
         </button>
         <button
           onClick={() => setFilterMode("wardrobe")}
-          className={`px-6 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 ${
-            filterMode === "wardrobe"
+          className={`px-6 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 ${filterMode === "wardrobe"
               ? "bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-lg shadow-blue-500/50"
               : "bg-white text-gray-700 hover:bg-gray-50 shadow-md"
-          }`}
+            }`}
         >
           Similar to Wardrobe
         </button>
         <button
           onClick={() => setFilterMode("wishlist")}
-          className={`px-6 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 ${
-            filterMode === "wishlist"
-              ? "bg-gradient-to-r from-green-500 to-green-600 text-white shadow-lg shadow-green-500/50"
+          className={`px-6 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 ${filterMode === "wishlist"
+              ? "bg-gradient-to-r from-blue-400 to-blue-400 text-white shadow-lg shadow-blue-500/50"
               : "bg-white text-gray-700 hover:bg-gray-50 shadow-md"
-          }`}
+            }`}
         >
           Similar to Wishlist
         </button>
@@ -609,6 +606,12 @@ export default function App() {
               type="text"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault(); // prevents form reload
+                  handleSearch();
+                }
+              }}
               placeholder={`Search fashion items... ${filterMode !== "normal" ? "(search will clear filter)" : ""}`}
               className="w-full px-5 py-3 pl-12 bg-white border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-pink-500 focus:border-transparent focus:outline-none text-sm transition-all duration-300 shadow-md"
               disabled={filterMode !== "normal" && !prompt && !imagePreview}
@@ -618,7 +621,7 @@ export default function App() {
 
           <button
             onClick={() => fileInputRef.current?.click()}
-            className="px-5 py-3 bg-gradient-to-r from-pink-500 to-pink-600 text-white rounded-xl hover:from-pink-600 hover:to-pink-700 transition-all duration-300 shadow-lg hover:shadow-pink-500/50 text-sm font-medium"
+            className="px-5 py-3 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-xl hover:from-pink-600 hover:to-pink-700 transition-all duration-300 shadow-lg hover:shadow-pink-500/50 text-sm font-medium"
           >
             Image
           </button>
@@ -632,7 +635,7 @@ export default function App() {
 
           <button
             onClick={handleSearch}
-            className="px-5 py-3 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-xl hover:from-green-600 hover:to-green-700 transition-all duration-300 shadow-lg hover:shadow-green-500/50 flex items-center gap-2 text-sm font-medium"
+            className="px-5 py-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-xl hover:from-green-600 hover:to-green-700 transition-all duration-300 shadow-lg hover:shadow-green-500/50 flex items-center gap-2 text-sm font-medium"
             disabled={loading}
           >
             <SearchIcon size={16} />
