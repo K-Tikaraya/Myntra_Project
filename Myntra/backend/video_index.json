@@ -7,7 +7,8 @@
           "skirt",
           "knee-length",
           "party",
-          "western"
+          "western",
+          "confident"
         ],
         "products": [
           {
@@ -62,7 +63,8 @@
           "shimmery",
           "western dress",
           "party",
-          "fun"
+          "fun",
+          "confident"
         ],
         "products": [
           {
@@ -250,7 +252,8 @@
           "earrings",
           "heels",
           "shine",
-          "western dress"
+          "western dress",
+          "confident"
         ],
         "products": [
           {
@@ -296,7 +299,8 @@
           "stoned",
           "beach",
           "party",
-          "western dress"
+          "western dress",
+          "confident"
         ],
         "products": [
           {
@@ -510,7 +514,7 @@
         ],
         "products": [
           {
-            "name": "gown",
+            "name": "red gown",
             "color": "Red",
             "type": "round-neck suit,traditional gown",
             "occasion": "traditional",
@@ -520,7 +524,7 @@
             "image_url": "/thumbnails/red_suit.jpeg"
           },
           {
-            "name": "gown",
+            "name": "maroon gown",
             "color": "Maroon",
             "type": "v-neck suit ,traditional gown",
             "occasion": "traditional",
@@ -612,7 +616,7 @@
             "name": "lipstick",
             "color": "red",
             "type": "make up",
-            "occasion": "party,daily",
+            "occasion": "daily",
             "gender": "women",
             "price": 1500,
             "url": "https://store.com/product20",
@@ -852,7 +856,7 @@
            {"name": "classic lipstick",
             "color": "red",
             "type": "lipstick",
-            "occasion": "wedding party",
+            "occasion": "party",
             "gender":"women",
             "price": 800,
             "url": "https://store.com/product7",
