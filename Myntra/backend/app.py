@@ -26,14 +26,14 @@ from functools import lru_cache
 from fuzzywuzzy import fuzz
 from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
 
-try:
-    tokenizer = AutoTokenizer.from_pretrained("google/flan-t5-small")
-    llm_model = AutoModelForSeq2SeqLM.from_pretrained("google/flan-t5-small")
-    USE_LLM_NORMALIZER = True
-except Exception as e:
-    print("⚠️ Local LLM not available, continuing without normalization:", e)
-    USE_LLM_NORMALIZER = False
-    llm_model = None
+# try:
+#     tokenizer = AutoTokenizer.from_pretrained("google/flan-t5-small")
+#     llm_model = AutoModelForSeq2SeqLM.from_pretrained("google/flan-t5-small")
+#     USE_LLM_NORMALIZER = True
+# except Exception as e:
+#     print("⚠️ Local LLM not available, continuing without normalization:", e)
+#     USE_LLM_NORMALIZER = False
+#     llm_model = None
 
 
 try:
@@ -236,10 +236,52 @@ COMPLEMENTARY_KEYWORDS = ['complementary', 'complement', 'match', 'pair', 'go wi
 EXCLUSION_KEYWORDS = ['other than', 'except', 'not', 'without', 'excluding', 'no']
 
 GENZ_SLANG_MAP = {
-    "drip": "stylish outfit", "fit": "outfit", "slay": "amazing look",
-    "fire": "great", "bussin": "excellent", "lowkey": "somewhat",
-    "highkey": "very", "mid": "average", "goated": "best", "rizz": "style"
+    "fit": "outfit",
+    "drip": "stylish",
+    "slay": "amazing",
+    "fire": "great",
+    "vibe": "aesthetic",
+    "aesthetic": "style",
+    "boujee": "luxurious",
+    "comfy": "comfortable",
+    "cheugy": "outdated",
+    "glow up": "transformation",
+    "lewk": "unique look",
+    "clean girl": "minimalist",
+    "old money": "classic",
+    "baddie": "confident",
+    "y2k": "nostalgic",
+    "soft girl": "cute",
+    "different": "unique",
+    "other than": "except",
+    "suggest": "recommend",
+    "go with": "match",
+    "match": "coordinate",
+    "bussin": "excellent",
+    "no cap": "honest",
+    "mid": "average",
+    "basic": "simple",
+    "stan": "admire",
+    "slaps": "amazing",
+    "lowkey": "somewhat",
+    "highkey": "very",
+    "sus": "suspicious",
+    "cringe": "awkward",
+    "flex": "flaunt",
+    "iconic": "legendary",
+    "serve": "deliver",
+    "looks": "style",
+    "cop": "buy",
+    "thrift": "secondhand",
+    "trendy": "fashionable",
+    "glam": "glamorous",
+    "edgy": "bold",
+    "preppy": "classic",
+    "boho": "bohemian",
+    "grunge": "alternative",
+    "lewk":"dress"
 }
+
 
 ITEM_TYPE_MAPPINGS = {
     'hair accessories': ['clip', 'clips', 'clutcher', 'hair clip', 'claw clip', 'korean clips', 'hair claw clip'],
@@ -473,6 +515,8 @@ def extract_metadata_from_caption(caption):
                 break
     
     return metadata
+
+
 
 def normalize_query_with_llm(raw_prompt):
     """Normalize query: GenZ slang + fuzzy spelling correction"""
@@ -747,10 +791,12 @@ def parse_search_query(prompt, image_data=None):
         'colors_exclude': [],
         'color_rgb': None,
         'original_prompt': prompt,
-        'expanded_target_items': []
+        'expanded_target_items': [],
+        'price_min': None,
+        'price_max': None,
+        'budget': None
     }
-    
-    # ENHANCED: Extract metadata from image even without prompt
+# ENHANCED: Extract metadata from image even without prompt
     if image_data:
         caption = image_data.get('caption', '')
         if caption:
@@ -784,7 +830,33 @@ def parse_search_query(prompt, image_data=None):
     if not prompt:
         return query
     
+    # ✅ FIX: Define prompt_lower EARLY
     prompt_lower = prompt.lower()
+    
+    # NOW extract price info
+    # Pattern 1: "under ₹5000" or "below 3000"
+    under_match = re.search(r'(?:under|below|less than|<)\s*₹?\s*(\d+)', prompt_lower)
+    if under_match:
+        query['price_max'] = int(under_match.group(1))
+    
+    # Pattern 2: "above ₹1000" or "over 2000"
+    above_match = re.search(r'(?:above|over|more than|>)\s*₹?\s*(\d+)', prompt_lower)
+    if above_match:
+        query['price_min'] = int(above_match.group(1))
+    
+    # Pattern 3: "between ₹1000 and ₹5000"
+    range_match = re.search(r'between\s*₹?\s*(\d+)\s*(?:and|to|-)\s*₹?\s*(\d+)', prompt_lower)
+    if range_match:
+        query['price_min'] = int(range_match.group(1))
+        query['price_max'] = int(range_match.group(2))
+    
+    # Pattern 4: "budget ₹5000"
+    budget_match = re.search(r'budget\s*₹?\s*(\d+)', prompt_lower)
+    if budget_match:
+        query['budget'] = int(budget_match.group(1))
+        query['price_max'] = query['budget']
+    
+    
     
     # Gender detection (unchanged)
     for keyword in FEMALE_KEYWORDS:
@@ -810,31 +882,49 @@ def parse_search_query(prompt, image_data=None):
             break
     
     # CRITICAL FIX: Extract item types with EXPANSION
+    # CRITICAL FIX: Extract item types with EXPANSION (keep prompt order!)
     found_items = []
+    found_items_positions = []  # Track position in prompt
+
     for item_type in ITEM_TYPES:
-        if re.search(r'\b' + re.escape(item_type) + r'\b', prompt_lower):
+        match = re.search(r'\b' + re.escape(item_type) + r'\b', prompt_lower)
+        if match:
             found_items.append(item_type)
+            found_items_positions.append(match.start())  # Store position
             # EXPAND to include related terms
             query['expanded_target_items'].extend(expand_item_type(item_type))
-    
+
     # Also check child terms (clips → hair accessories)
     for parent, children in ITEM_TYPE_MAPPINGS.items():
         for child in children:
-            if re.search(r'\b' + re.escape(child) + r'\b', prompt_lower):
+            match = re.search(r'\b' + re.escape(child) + r'\b', prompt_lower)
+            if match and child not in found_items:  # Avoid duplicates
                 found_items.append(child)
+                found_items_positions.append(match.start())
                 query['expanded_target_items'].extend(expand_item_type(child))
-    
-    # Remove duplicates
+
+    # Sort by position in prompt (CRITICAL for complementary mode)
+    if found_items_positions:
+        sorted_items = sorted(zip(found_items_positions, found_items))
+        found_items = [item for _, item in sorted_items]
+
+    # Remove duplicates from expanded items
     query['expanded_target_items'] = list(set(query['expanded_target_items']))
-    
+
     # Set primary target item
     if found_items:
         query['target_item'] = found_items[0]
-    
-    # Handle complementary parsing
+
+    # Handle complementary parsing (FIXED)
     if is_complementary and len(found_items) >= 2:
-        query['target_item'] = found_items[0]
-        query['reference_item'] = found_items[1]
+        # For "complementary top for jeans"
+        # found_items = ["top", "jeans"] (in prompt order)
+        # Reference = what you HAVE (usually last mentioned) = "jeans"
+        # Target = what you WANT (usually first mentioned) = "top"
+        query['target_item'] = found_items[0]      # What to find
+        query['reference_item'] = found_items[-1]  # What you already have
+        
+        print(f"🔍 Complementary mode: Looking for '{query['target_item']}' to match '{query['reference_item']}'")
     
     # Extract colors (unchanged)
     for color_name in PALETTE_NAMES:
@@ -879,6 +969,22 @@ def score_video(video, query, image_emb=None):
         
         if not has_match:
             return 0.0
+        
+    if query['price_min'] or query['price_max']:
+        has_affordable_product = False
+        for p in products:
+            price = p.get('price', 0)
+            
+            if query['price_min'] and price < query['price_min']:
+                continue
+            if query['price_max'] and price > query['price_max']:
+                continue
+            
+            has_affordable_product = True
+            break
+        
+        if not has_affordable_product:
+            return 0.0  # No products in budget
     
     if query['mode'] == 'image_only':
         return score_image_similarity(products, image_emb)
@@ -891,7 +997,7 @@ def score_video(video, query, image_emb=None):
 
 
 def score_exclusion_match(products, query):
-    """Find items NOT matching excluded colors - FIXED"""
+    """Find items NOT matching excluded colors - ENHANCED"""
     prompt_emb = encode_text(query['original_prompt'])
     if prompt_emb is None:
         return 0.0
@@ -900,7 +1006,7 @@ def score_exclusion_match(products, query):
     matched_any = False
     
     for product in products:
-        # FIRST: Check item type match (if specified)
+        # Check item type match first
         if query['expanded_target_items']:
             product_type = (product.get('type') or '').lower()
             product_name = (product.get('name') or '').lower()
@@ -915,31 +1021,42 @@ def score_exclusion_match(products, query):
             if not type_match:
                 continue
         
-        # SECOND: Skip products with excluded colors
-        product_color = product.get('nearest_palette_color')
-        if product_color and product_color in query['colors_exclude']:
-            continue  # This is the exclusion working!
+        # ENHANCED: Check color exclusion in multiple ways
+        product_color = product.get('nearest_palette_color', '').lower()
+        product_color_field = (product.get('color') or '').lower()
         
+        # Check if ANY excluded color appears in product data
+        should_exclude = False
+        for excl_color in query['colors_exclude']:
+            excl_lower = excl_color.lower()
+            if excl_lower in product_color or excl_lower in product_color_field or excl_lower in product_name:
+                print(f"  ⛔ Excluded: {product.get('name')} - contains '{excl_color}'")
+                should_exclude = True
+                break
+        
+        if should_exclude:
+            continue
+        
+        # Now we know this product passed all filters
         matched_any = True
         
-        # Calculate score
+        # Calculate semantic score
         score = 0.0
         if product.get("description_embedding") is not None:
             try:
                 sim = torch.cosine_similarity(prompt_emb, product["description_embedding"], dim=0).item()
-                score = sim * 0.8  # Slightly lower weight
+                score = sim * 0.7  # Semantic similarity
             except Exception:
                 pass
         
-        # Bonus for having a different color
-        if product_color and product_color not in query['colors_exclude']:
-            score += 0.2
+        # Bonus for having a color (that's NOT excluded)
+        if product_color or product_color_field:
+            score += 0.4
         
         max_score = max(max_score, score)
     
-    # Debug logging
-    if not matched_any and query['expanded_target_items']:
-        print(f"⚠️  No items matched after exclusion filter")
+    if not matched_any:
+        print(f"  ℹ️  No {query.get('target_item', 'items')} found without {', '.join(query['colors_exclude'])}")
     
     return max_score
 
@@ -983,6 +1100,17 @@ def score_semantic_match(products, query):
             except Exception:
                 pass
         
+        # NEW: Price bonus (if within budget)
+        if query.get('budget'):
+            product_price = product.get('price', float('inf'))
+            
+            if product_price <= query['budget']:
+                # Closer to budget = higher score
+                price_ratio = product_price / query['budget']
+                price_bonus = 0.2 * (1 - abs(price_ratio - 0.7))  # Sweet spot at 70% of budget
+                score += max(0, price_bonus)
+
+
         # Color matching
         if query['colors_include'] and product.get('nearest_palette_color'):
             if product['nearest_palette_color'] in query['colors_include']:
@@ -1278,6 +1406,9 @@ def api_search():
     print(f"SEARCH QUERY PARSED:")
     print(f"  Mode: {query['mode']}")
     print(f"  Gender: {query['gender']}")
+    print(f"  Price Range: ₹{query['price_min'] or 0} - ₹{query['price_max'] or '∞'}")  # NEW
+    if query.get('budget'):
+        print(f"  Budget: ₹{query['budget']}")  # NEW
     print(f"  Target Item: {query.get('target_item')}")
     print(f"  Expanded Items: {query.get('expanded_target_items', [])}")
     print(f"  Reference Item: {query.get('reference_item')}")
